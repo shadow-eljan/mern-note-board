@@ -12,7 +12,7 @@ const jwtVerify = async (req, res, next) => {
         // verify the token
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         if (!decoded) {
-            return res.status(401).json({ message: "Invalid or expired token. Please sign in again." });
+            return res.status(401).json({ message: "Invalid or expired token. Please sign in again." }); 
         }
 
         // find the user connected to token

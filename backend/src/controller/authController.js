@@ -1,5 +1,7 @@
-import { User } from "../models/User.js";
+import User from "../models/User.js";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import dotenv from "dotenv";
 
 const registerUser = async (req, res) => {
     try {
@@ -23,8 +25,7 @@ const registerUser = async (req, res) => {
         }
 
         //Hash the password
-        const salt = await bcrypt.genSalt(10);
-        const hashedPassword = await bcrypt.hash(password, salt);
+        const hashedPassword = await bcrypt.hash(password, 10);
 
         //Create a new user
         const newUser = await User.create({
@@ -32,7 +33,6 @@ const registerUser = async (req, res) => {
             email: email.toLowerCase().trim(),
             password: hashedPassword
         });
-        await newUser.save();
 
         res.status(201).json({
             message: "User created successfully",
@@ -47,4 +47,63 @@ const registerUser = async (req, res) => {
     }
 };
 
-export { registerUser };
+const getUsers = async (req, res) => {
+    try {
+        const users = await User.find();
+        res.status(200).json(users);
+    } catch (error) {
+        res.status(500).json({ message: "Internal server error" });
+    };
+}
+
+const loginUser = async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        // check info
+        if (!email || !password) {
+            res.status(400).json({ message: "Please fill al the fields." });
+        }
+
+        // check if user exists
+        const user = await User.findOne({ email: email.toLowerCase().trim() });
+        if (!user) {
+            return res.status(401).json({ message: "Invalid email or password." });
+        }
+
+        // check password
+        const isCorrectPassword = await bcrypt.compare(password, user.password);
+        if (!isCorrectPassword) {
+            return res.status(401).json({ message: "Invalid email or password." });
+        }
+
+        // if user exists and password is correct, generate a JWT token
+        const token = jwt.sign(
+            { userID: user._id.toString() },
+            process.env.JWT_SECRET,
+            { expiresIn: '1h' }
+        );
+
+        // send the token to the client through HttpOnly cookie
+        res.cookie('token', token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            maxAge: 3600000 // 1 hour
+        });
+
+        // respond to frontend
+        res.status(200).json({
+            message: "Login successful",
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                avatar: user.avatar
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ message: "Internal server error" });
+    }
+}
+export { registerUser, getUsers, loginUser };
