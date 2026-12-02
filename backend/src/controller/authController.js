@@ -62,7 +62,7 @@ const loginUser = async (req, res) => {
 
         // check info
         if (!email || !password) {
-            res.status(400).json({ message: "Please fill al the fields." });
+            return res.status(400).json({ message: "Please fill all the fields." });
         }
 
         // check if user exists
@@ -106,4 +106,25 @@ const loginUser = async (req, res) => {
         res.status(500).json({ message: "Internal server error" });
     }
 }
-export { registerUser, getUsers, loginUser };
+
+const getCurrentUser = (req, res) => {
+    res.status(200).json({
+        user: {
+            id: req.user._id,
+            name: req.user.name,
+            email: req.user.email,
+            avatar: req.user.avatar
+        }
+    });
+};
+
+const logoutUser = (req, res) => {
+    res.clearCookie('token', {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax'
+    });
+    res.status(200).json({ message: "Logout successful" });
+};
+
+export { registerUser, getUsers, loginUser, getCurrentUser, logoutUser };
