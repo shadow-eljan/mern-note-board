@@ -3,6 +3,7 @@ import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'react-hot-toast';
 import api from '../lib/axios';
+import useAuth from '../context/useAuth.js';
 
 const CreatePage = () => {
   const [title, setTitle] = useState("");
@@ -10,6 +11,7 @@ const CreatePage = () => {
   const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
+  const { setUser } = useAuth();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -29,10 +31,14 @@ const CreatePage = () => {
       toast.success("Note Created Successfully.")
       navigate("/"); 
     }catch(error){
-      if(error.response.status === 429){
+      if(error.response?.status === 429){
         toast.error("Too many Requests.")
+      }else if(error.response?.status === 401){
+        setUser(null)
+        toast.error("Please sign in before creating a note.")
+        navigate("/login", { replace: true })
       }else{
-        toast.error("Failed to create a note.")
+        toast.error(error.response?.data?.message || "Failed to create a note.")
       }
     }finally{
       setLoading(false);

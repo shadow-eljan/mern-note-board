@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'react-hot-toast';
 import api from '../lib/axios';
+import useAuth from '../context/useAuth.js';
 
 const NoteDetailPage = () => {
   const [note, setNote] = useState(null);
@@ -13,6 +14,7 @@ const NoteDetailPage = () => {
   const [content, setContent] = useState("");
 
   const navigate = useNavigate();
+  const { setUser } = useAuth();
   const { id } = useParams();
   
   useEffect(() => {
@@ -23,7 +25,10 @@ const NoteDetailPage = () => {
         setTitle(res.data.title);
         setContent(res.data.content);
       } catch (error) {
-        if (error.response?.status === 404) {
+        if (error.response?.status === 401) {
+          setUser(null);
+          navigate("/login", { replace: true });
+        } else if (error.response?.status === 404) {
           toast.error("Note not found.");
         } else {
           toast.error("Failed to load the note.");
@@ -35,7 +40,7 @@ const NoteDetailPage = () => {
     };
 
     fetchNote();
-  },[id]);
+  },[id, navigate, setUser]);
 
   const handleUpdate = async (e) => {
     e.preventDefault();
@@ -52,7 +57,12 @@ const NoteDetailPage = () => {
       setEditing(false);
       toast.success("Note updated successfully.");
     } catch (error) {
-      toast.error("Failed to update the note.");
+      if (error.response?.status === 401) {
+        setUser(null);
+        navigate("/login", { replace: true });
+      } else {
+        toast.error(error.response?.data?.message || "Failed to update the note.");
+      }
     } finally {
       setSaving(false);
     }
@@ -66,7 +76,12 @@ const NoteDetailPage = () => {
       toast.success("Note deleted successfully.");
       navigate("/");
     } catch (error) {
-      toast.error("Failed to delete the note.");
+      if (error.response?.status === 401) {
+        setUser(null);
+        navigate("/login", { replace: true });
+      } else {
+        toast.error(error.response?.data?.message || "Failed to delete the note.");
+      }
     }
   };
   

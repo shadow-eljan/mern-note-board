@@ -1,36 +1,41 @@
 import RateLimitedUI from '../components/RateLimitedUI'
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
 import api from '../lib/axios';
 import toast from 'react-hot-toast';
 import NoteCard from '../components/NoteCard';
 import Navbar from '../components/Navbar';
 import NotesNotFound from '../components/NotesNotFound';
+import useAuth from '../context/useAuth.js';
 const HomePage = () => {
     const [isRateLimited, setIsRateLimited] = useState(false); 
     const [notes, setNotes] = useState([]);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const navigate = useNavigate();
+    const { setUser } = useAuth();
 
     useEffect(()=>{
         const fetchNotes = async()=>{
             try {
                 const res =await api.get("/notes");
-                console.log(res.data);
                 setNotes(res.data);
                 setIsRateLimited(false);
             }catch (error) {
-                console.log("Error getting data.");
                 if(error.response?.status === 429){
                     setIsRateLimited(true);
+                }else if(error.response?.status === 401){
+                    setUser(null);
+                    navigate('/login', { replace: true });
                 }else{
                     setIsRateLimited(false);
-                    toast.error("Failed to load Notes.");
+                    toast.error(error.response?.data?.message || "Failed to load Notes.");
                 }
             }finally{
                     setLoading(false);
                 };
         };
         fetchNotes();
-    },[]);
+    },[navigate, setUser]);
 
   return (
     <div className='min-h-screen'>

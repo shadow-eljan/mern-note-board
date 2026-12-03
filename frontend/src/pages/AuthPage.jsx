@@ -1,20 +1,58 @@
 
 import { useState } from "react";
+import { Navigate, useLocation, useNavigate } from "react-router";
+import { toast } from "react-hot-toast";
+import api from "../lib/axios";
+import useAuth from "../context/useAuth.js";
+import GoogleLoginButton from "../components/GoogleLoginButton.jsx";
 
 function AuthPage() {
-    const [mode, setMode] = useState("login");
     const [showPassword, setShowPassword] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const location = useLocation();
+    const navigate = useNavigate();
+    const { user, loading, setUser } = useAuth();
+    const googleLoginEnabled = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 
-    const isLogin = mode === "login";
+    const isLogin = location.pathname !== "/register";
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        console.log("Authentication submitted");
+        if (loading || submitting) return;
+
+        const formData = new FormData(e.currentTarget);
+        const name = formData.get("name")?.toString().trim();
+        const email = formData.get("email")?.toString().trim();
+        const password = formData.get("password")?.toString();
+
+        if (!email || !password || (!isLogin && !name)) {
+            toast.error("Please fill all the fields.");
+            return;
+        }
+
+        setSubmitting(true);
+        try {
+            if (!isLogin) {
+                await api.post("/auth/register", { name, email, password });
+            }
+            const response = await api.post("/auth/login", { email, password });
+            setUser(response.data.user);
+            toast.success(isLogin ? "Signed in successfully." : "Account created successfully.");
+            navigate("/", { replace: true });
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Authentication failed. Please try again.");
+        } finally {
+            setSubmitting(false);
+        }
     };
 
-    const handleGoogleLogin = () => {
-        console.log("Google login");
-    };
+    if (loading) {
+        return <div className="min-h-screen flex items-center justify-center">Checking your session...</div>;
+    }
+
+    if (user) {
+        return <Navigate to="/" replace />;
+    }
 
     return (
         <div className="auth-page">
@@ -115,33 +153,11 @@ function AuthPage() {
                     box-shadow: 0 2px 7px rgba(0,0,0,.07);
                 }
 
-                .google-btn {
-                    width: 100%;
-                    height: 48px;
-                    border: 1px solid #e3e6dc;
-                    border-radius: 9px;
-                    background: white;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 12px;
-                    font-size: 14px;
-                    font-weight: 600;
-                    cursor: pointer;
-                    color: #30352b;
-                    transition: .2s;
-                }
-
-                .google-btn:hover {
-                    background: #f9faf6;
-                    border-color: #b6cba6;
-                }
-
                 .divider {
                     display: flex;
                     align-items: center;
                     gap: 12px;
-                    margin: 25px 0;
+                    margin: 22px 0;
                     color: #a0a597;
                     font-size: 10px;
                     font-weight: 700;
@@ -307,7 +323,7 @@ function AuthPage() {
                     <button
                         type="button"
                         className={isLogin ? "active" : ""}
-                        onClick={() => setMode("login")}
+                        onClick={() => navigate("/login")}
                     >
                         Login
                     </button>
@@ -315,29 +331,19 @@ function AuthPage() {
                     <button
                         type="button"
                         className={!isLogin ? "active" : ""}
-                        onClick={() => setMode("register")}
+                        onClick={() => navigate("/register")}
                     >
                         Register
                     </button>
                 </div>
 
-                <button
-                    type="button"
-                    className="google-btn"
-                    onClick={handleGoogleLogin}
-                >
-                    <svg width="20" height="20" viewBox="0 0 48 48">
-                        <path fill="#EA4335" d="M24 9.5c3.5 0 6.3 1.2 8.5 3.3l6.3-6.3C34.9 2.5 29.9.5 24 .5 15 .5 7.3 5.7 3.5 13.3l7.4 5.7C12.7 13.1 17.9 9.5 24 9.5Z" />
-                        <path fill="#4285F4" d="M46.1 24.5c0-1.5-.1-3-.4-4.5H24v9h12.4c-.6 2.9-2.2 5.4-4.6 7l7.2 5.6c4.2-3.9 7.1-9.8 7.1-17.1Z" />
-                        <path fill="#FBBC05" d="M10.9 28.9a14.5 14.5 0 0 1 0-9.8l-7.4-5.7a23.5 23.5 0 0 0 0 21.2l7.4-5.7Z" />
-                        <path fill="#34A853" d="M24 47.5c6.4 0 11.8-2.1 15.8-5.9l-7.2-5.6c-2 1.3-4.6 2.1-8.6 2.1-6.1 0-11.3-3.6-13.1-9l-7.4 5.7c3.8 7.7 11.5 12.7 20.5 12.7Z" />
-                    </svg>
-                    Continue with Google
-                </button>
-
-                <div className="divider">
-                    OR CONTINUE WITH EMAIL
-                </div>
+                {googleLoginEnabled && (
+                    <>
+                        <div className="divider">OR CONTINUE WITH GOOGLE</div>
+                        <GoogleLoginButton />
+                        <div className="divider">OR CONTINUE WITH EMAIL</div>
+                    </>
+                )}
 
                 <form className="form" onSubmit={handleSubmit}>
 
@@ -347,7 +353,9 @@ function AuthPage() {
                             <input
                                 id="name"
                                 type="text"
+                                name="name"
                                 placeholder="Enter your name"
+                                autoComplete="name"
                                 required
                             />
                         </div>
@@ -358,7 +366,9 @@ function AuthPage() {
                         <input
                             id="email"
                             type="email"
+                            name="email"
                             placeholder="you@example.com"
+                            autoComplete="email"
                             required
                         />
                     </div>
@@ -370,8 +380,10 @@ function AuthPage() {
                             <input
                                 id="password"
                                 type={showPassword ? "text" : "password"}
+                                name="password"
                                 placeholder="Enter your password"
-                                minLength={8}
+                                autoComplete={isLogin ? "current-password" : "new-password"}
+                                minLength={6}
                                 required
                             />
 
@@ -385,16 +397,8 @@ function AuthPage() {
                         </div>
                     </div>
 
-                    {isLogin && (
-                        <div className="forgot">
-                            <button type="button">
-                                Forgot password?
-                            </button>
-                        </div>
-                    )}
-
-                    <button type="submit" className="submit-btn">
-                        {isLogin ? "Sign In →" : "Create Account →"}
+                    <button type="submit" className="submit-btn" disabled={submitting}>
+                        {submitting ? "Please wait..." : isLogin ? "Sign In →" : "Create Account →"}
                     </button>
                 </form>
 
@@ -405,7 +409,7 @@ function AuthPage() {
 
                     <button
                         type="button"
-                        onClick={() => setMode(isLogin ? "register" : "login")}
+                        onClick={() => navigate(isLogin ? "/register" : "/login")}
                     >
                         {isLogin ? "Create account" : "Sign in"}
                     </button>
