@@ -27,8 +27,9 @@ app.use((req, res, next) => {
     next();
 });
 
-app.use(rateLimiter);
 app.use(cookieParser());
+app.use(rateLimiter);
+
 
 //routes
 app.use("/api/auth", authRouter);

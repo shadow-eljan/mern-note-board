@@ -6,27 +6,32 @@ const jwtVerify = async (req, res, next) => {
         const token = req.cookies?.token;
 
         if (!token) {
-            return res.status(401).json({ message: "Not Authenticated. Please sign in. ARIGATO GOJAIMAS." });
+            return res.status(401).json({ message: "Not authenticated. Please sign in." });
         }
 
-        // verify the token
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        if (!decoded) {
-            return res.status(401).json({ message: "Invalid or expired token. Please sign in again." }); 
+        let decoded;
+        try {
+            decoded = jwt.verify(token, process.env.JWT_SECRET);
+        } catch {
+            return res.status(401).json({ message: "Invalid or expired token. Please sign in again." });
         }
 
         // find the user connected to token
         const user = await User.findById(decoded.userID).select("-password"); // do not return the password field
 
         if (!user) {
-            return res.status(404).json({ message: "User not found." });
+            return res.status(401).json({ message: "Your account is no longer available. Please sign in again." });
         };
+
+        if (decoded.tokenVersion !== user.tokenVersion) {
+            return res.status(401).json({
+                message: "Session expired. Please sign in again."
+            });
+        }
 
         req.user = user;
         next();
-
     } catch (error) {
-        console.log("Authentication error.")
         return res.status(500).json({ message: "Internal server error" });
     }
 };
