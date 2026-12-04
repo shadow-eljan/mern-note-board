@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { OAuth2Client } from 'google-auth-library';
 import Note from "../models/Note.js";
+import Session from "../models/Session.js";
 
 const isValidEmail = (email) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -105,12 +106,16 @@ const loginUser = async (req, res) => {
         if (!isCorrectPassword) {
             return res.status(401).json({ message: "Invalid email or password." });
         }
+        const session = await Session.create({
+            user: user._id,
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000)
+        });
 
         // if user exists and password is correct, generate a JWT token
         const token = jwt.sign(
             {
                 userID: user._id.toString(),
-                tokenVersion: user.tokenVersion
+                sessionID: session._id.toString(),
             },
 
             process.env.JWT_SECRET,
