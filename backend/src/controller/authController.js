@@ -188,6 +188,7 @@ const googleClient = new OAuth2Client(
 );
 
 const googleLogin = async (req, res) => {
+    let session;
     try {
         const { credential } = req.body;
         if (!credential) {
@@ -232,14 +233,15 @@ const googleLogin = async (req, res) => {
             });
         }
 
+
         // create session for the user
-        const session = await Session.create({
+        session = await Session.create({
             user: user._id,
             expiresAt: new Date(Date.now() + 60 * 60 * 1000) // 1 hour from now 
         });
 
         // Generate a JWT token for the new user
-        const token = jwt.sign(
+        token = jwt.sign(
             {
                 userID: user._id.toString(),
                 sessionID: session._id.toString(),
@@ -269,7 +271,19 @@ const googleLogin = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(500).json({ message: "Internal server error" });
+        console.error("Google login error:", error);
+
+        if (session) {
+            try {
+                await Session.findByIdAndDelete(session._id);
+            } catch (cleanupError) {
+                console.error("Session cleanup failed:", cleanupError);
+            }
+        }
+
+        return res.status(500).json({
+            message: "Internal server error."
+        });
     }
 };
 
