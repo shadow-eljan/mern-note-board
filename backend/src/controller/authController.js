@@ -17,15 +17,17 @@ const registerUser = async (req, res) => {
         const normalizedName = name?.trim();
         const normalizedEmail = email?.trim().toLowerCase();
 
+        if (!normalizedName || !normalizedEmail || !password) {
+            return res.status(400).json({ message: "Please fill all the fields" });
+        }
+
         if (!isValidEmail(normalizedEmail)) {
             return res.status(400).json({
                 message: "Please provide a valid email address."
             });
         }
 
-        if (!normalizedName || !normalizedEmail || !password) {
-            return res.status(400).json({ message: "Please fill all the fields" });
-        }
+
 
         // check password length
         if (password.length < 6) {
@@ -159,7 +161,10 @@ const getCurrentUser = (req, res) => {
 const logoutUser = async (req, res) => {
 
     try {
-        await Session.findByIdAndDelete(req.session._id);
+        await Session.findOneAndDelete({
+            _id: req.session._id,
+            user: req.user._id
+        });
 
         res.clearCookie('token', {
             httpOnly: true,
@@ -169,7 +174,11 @@ const logoutUser = async (req, res) => {
         });
         res.status(200).json({ message: "Logout successful" });
     } catch (error) {
-        console.error("Error occurred while deleting session:", error);
+        console.error("Logout error:", error);
+
+        return res.status(500).json({
+            message: "Internal server error."
+        });
     }
 };
 
@@ -222,15 +231,24 @@ const googleLogin = async (req, res) => {
                 avatar: picture || ""
             });
         }
+
+        // create session for the user
+        const session = await Session.create({
+            user: user._id,
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000) // 1 hour from now 
+        });
+
         // Generate a JWT token for the new user
         const token = jwt.sign(
             {
                 userID: user._id.toString(),
-                tokenVersion: user.tokenVersion
+                sessionID: session._id.toString(),
             },
             process.env.JWT_SECRET,
             { expiresIn: '1h' }
         );
+
+
 
         // send the token to the client through HttpOnly cookie
         res.cookie('token', token, {
@@ -257,9 +275,16 @@ const googleLogin = async (req, res) => {
 
 const deleteAccount = async (req, res) => {
     try {
-        //delete all notes of user
-        await Note.deleteMany({ user: req.user._id });
+
         const userId = req.user._id;
+        //delete all notes of user
+        await Note.deleteMany({ user: userId });
+
+        // delete session
+        await Session.findOneAndDelete({
+            _id: req.session._id,
+            user: userId
+        });
 
         //delete user account
         await User.findByIdAndDelete(userId);
