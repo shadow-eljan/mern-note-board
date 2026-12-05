@@ -156,16 +156,24 @@ const getCurrentUser = (req, res) => {
     });
 };
 
-const logoutUser = (req, res) => {
-    res.clearCookie('token', {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        path: '/'
-    });
-    res.status(200).json({ message: "Logout successful" });
+const logoutUser = async (req, res) => {
+
+    try {
+        await Session.findByIdAndDelete(req.session._id);
+
+        res.clearCookie('token', {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            path: '/'
+        });
+        res.status(200).json({ message: "Logout successful" });
+    } catch (error) {
+        console.error("Error occurred while deleting session:", error);
+    }
 };
 
+// google login
 const googleClient = new OAuth2Client(
     process.env.GOOGLE_CLIENT_ID
 );
